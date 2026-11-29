@@ -144,6 +144,18 @@ button { color: inherit; }
 .fb-reader[data-theme="light"] #fb-scrubber::-moz-range-track { background: rgba(29,30,25,.15); }
 .fb-reader[data-theme="light"] #fb-scrubber::-moz-range-progress { background: #2458ff; }
 .fb-reader[data-theme="light"] #fb-tooltip { background: #2458ff; color: #fff; }
+
+.fb-scroller { padding: 8px 54px; }
+@media (max-width: 720px) { .fb-scroller { padding: 4px 4px 58px; } }
+
+@media (max-width: 720px) {
+ .fb-toolbar { padding: 0 6px; gap: 4px; }
+ .fb-tools { gap: 2px; }
+ .fb-tool { padding: 0 5px; font-size: 10px; gap: 3px; }
+ .fb-zoom button { min-width: 26px; }
+ .fb-counter { gap: 3px; }
+ .fb-topbar { padding: 0 8px; }
+}
 </style>
 </head>
 <body>
@@ -218,7 +230,8 @@ button { color: inherit; }
   var scrubWrap = $('.fb-scrub-wrap');
   var tooltip = $('#fb-tooltip');
   var sheets = [];
-  var zoom = 1;
+  var defaultZoom = window.matchMedia("(max-width: 720px)").matches ? 1 : 1.3;
+  var zoom = defaultZoom;
   var isScrubbing = false;
   var audioCtx = null;
   var soundEnabled = true;
@@ -282,7 +295,7 @@ button { color: inherit; }
     size: 'stretch',
     minWidth: 260,
     maxWidth: Math.round(pageWidth * 2.4),
-    minHeight: Math.round(260 / bookRatio),
+    minHeight: 100,
     maxHeight: Math.round(pageHeight * 2.4),
     showCover: coverMode === 'single',
     usePortrait: true,
@@ -420,12 +433,26 @@ button { color: inherit; }
     var styles = getComputedStyle(scroller);
     var padX = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
     var padY = parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom);
+    if (window.matchMedia('(max-width: 720px)').matches && zoom <= 1) {
+      var w = Math.max(1, scroller.clientWidth - padX);
+      var h = Math.max(1, scroller.clientHeight - padY);
+      var fitW = Math.floor(Math.min(w, h * bookRatio));
+      var settings = pageFlip.getSettings();
+      settings.minWidth = Math.max(260, fitW + 1);
+      bookEl.style.minWidth = '0';
+      bookEl.style.minHeight = '0';
+      wrap.style.width = fitW + 'px';
+      wrap.style.height = Math.floor(fitW / bookRatio) + 'px';
+      try { pageFlip.getUI().update(); } catch (e) {}
+      return;
+    }
+    pageFlip.getSettings().minWidth = 260;
     wrap.style.width = Math.max(220, Math.round((scroller.clientWidth - padX) * zoom)) + 'px';
     wrap.style.height = Math.max(220, Math.round((scroller.clientHeight - padY) * zoom)) + 'px';
     try { pageFlip.getUI().update(); } catch (e) { /* 未就绪 */ }
   }
   function setZoom(next) {
-    zoom = Math.min(2, Math.max(0.7, Math.round(next * 10) / 10));
+    zoom = Math.min(3, Math.max(0.7, Math.round(next * 10) / 10));
     $('#fb-zlabel').textContent = Math.round(zoom * 100) + '%';
     layout();
     clearTimeout(zoomTimer);
@@ -433,7 +460,7 @@ button { color: inherit; }
   }
   window.addEventListener('resize', function () {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(layout, 250);
+    resizeTimer = setTimeout(function () { var nextDefault = window.matchMedia("(max-width: 720px)").matches ? 1 : 1.3; if (nextDefault !== defaultZoom) { defaultZoom = nextDefault; setZoom(defaultZoom); } else { layout(); } }, 250);
   });
 
   /* ---------- 缩略图抽屉 ---------- */
@@ -580,7 +607,7 @@ button { color: inherit; }
   });
   $('#fb-zin').addEventListener('click', function () { setZoom(zoom + 0.1); });
   $('#fb-zout').addEventListener('click', function () { setZoom(zoom - 0.1); });
-  $('#fb-zreset').addEventListener('click', function () { setZoom(1); });
+  $('#fb-zreset').addEventListener('click', function () { setZoom(defaultZoom); });
 
   var soundBtn = $('#fb-sound');
   function syncSound() {
@@ -637,7 +664,7 @@ button { color: inherit; }
     if (e.key === 'Escape') closeDrawer();
   });
 
-  layout();
+  setZoom(defaultZoom);
   updateState(lastFlipIndex);
   refreshWindow(lastFlipIndex);
 })();
